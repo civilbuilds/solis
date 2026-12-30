@@ -37,4 +37,4 @@ jobs:
             target/release/Solis-Setup.exe
           if-no-files-found: error
       - name: Run unit tests
-        run: cargo test --locked -- --skip files::tests::index_answers
+        run: cargo test --locked
