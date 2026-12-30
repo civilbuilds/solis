@@ -710,8 +710,14 @@ impl Apps {
             let mut wp = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
             let minimized = IsIconic(hwnd).as_bool()
                 || (GetWindowPlacement(hwnd, &mut wp).is_ok() && wp.showCmd == SW_SHOWMINIMIZED.0 as u32);
-            if !minimized && foreground() == hwnd {
-                let _ = ShowWindowAsync(hwnd, SW_MINIMIZE);
+            let fg = foreground();
+            let mut fg_pid = 0u32;
+            if !fg.is_invalid() {
+                let _ = GetWindowThreadProcessId(fg, Some(&mut fg_pid));
+            }
+            let fg_is_solis = fg_pid == std::process::id();
+            if !minimized && (fg == hwnd || (fg_is_solis && self.active.get() == hwnd)) {
+                popup::minimize(hwnd);
             } else {
                 popup::focus(hwnd);
             }

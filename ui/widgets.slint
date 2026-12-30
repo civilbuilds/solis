@@ -602,10 +602,10 @@ component AppButton inherits Rectangle {
         height: parent.height - 2 * self.y;
         visible: !root.lifted;
         border-radius: Theme.pod(self.width, self.height);
-        background: root.joining ? Theme.accent.with-alpha(30%) : touch.pressed ? Theme.pill : app.active ? (Theme.plain ? Theme.text.with-alpha(12%) : Theme.accent.with-alpha(22%)) : !app.closed ? Theme.text.with-alpha(Theme.light ? 7% : 9%) : transparent;
-        border-width: root.joining ? 1.5px : !app.closed && !Theme.plain ? 1px : 0px;
-        border-color: root.joining ? Theme.accent : app.active ? Theme.accent.with-alpha(45%) : Theme.line.with-alpha(65%);
-        animate background, border-color { duration: 140ms; }
+        background: root.joining ? Theme.accent.with-alpha(28%) : touch.pressed ? Theme.pill.with-alpha(45%) : transparent;
+        border-width: root.joining ? 1.5px : 0px;
+        border-color: Theme.accent;
+        animate background { duration: 140ms; }
 
         // Dikkat isteyen uygulama birkaç kez yanıp söner, bakılana kadar renkli kalır.
         Rectangle {
@@ -616,15 +616,6 @@ component AppButton inherits Rectangle {
             opacity: app.calling ? 1 : 0;
             animate opacity { duration: app.calling ? 420ms : 160ms; iteration-count: app.calling ? 5 : 1; direction: alternate; }
         }
-
-        // Simgenin kendi renginden, alttan vuran ışık.
-        Rectangle {
-            border-radius: parent.border-radius;
-            background: @linear-gradient(0deg, root.glow.with-alpha(46%) 0%, root.glow.with-alpha(10%) 100%);
-            opacity: root.away != 0 ? 0 : Theme.plain ? 0.3 : 1;
-            animate opacity { duration: 140ms; }
-        }
-        if !Theme.plain: Rim { thin: true; corner: parent.border-radius; opacity: root.away == 0 ? 1 : app.active ? 0.7 : 0; visible: self.opacity > 0; animate opacity { duration: 140ms; } }
 
         // Yansıma: simge yukarı çekilir, altında kendi görüntüsü solar.
         if Theme.mirror && app.mirror.width > 0: Image {
@@ -667,12 +658,19 @@ component AppButton inherits Rectangle {
                 background: parent.ink;
             }
         }
+        if !app.closed && app.progress-state == 0 && app.active: Rectangle {
+            y: parent.height - self.height;
+            width: 26px;
+            height: 6px;
+            border-radius: 3px;
+            background: Theme.accent.with-alpha(28%);
+        }
         if !app.closed && app.progress-state == 0: Rectangle {
             y: parent.height - self.height - (Theme.mirror ? 0px : 1px);
-            width: app.active ? 18px : root.away == 0 ? 12px : app.minimized ? 5px : 8px;
+            width: app.active ? 20px : root.away == 0 ? 13px : app.minimized ? 6px : 10px;
             height: 3px;
             border-radius: 1.5px;
-            background: app.calling ? Theme.warning : app.active ? Theme.accent : root.away == 0 ? (Theme.light ? root.glow.darker(40%) : root.glow) : Theme.muted;
+            background: app.calling ? Theme.warning : app.active ? Theme.accent : root.away == 0 ? (Theme.light ? root.glow.darker(40%) : root.glow) : Theme.text.with-alpha(Theme.light ? 45% : 50%);
             animate width { duration: 200ms; easing: Motion.bounce; }
         }
     }
@@ -715,7 +713,7 @@ component AppsWidget inherits Rectangle {
     // Yerinde görünenler.
     property <int> shown: root.crowded ? max(0, floor(root.room / root.button) - 1) : root.apps.length;
     // Bar boyunca kapladığı yer.
-    property <length> extent: root.apps.length == 0 ? (root.group > 0 ? 0px : Data.upright ? 38px : 132px) : root.crowded ? root.room : root.total-units * root.button;
+    property <length> extent: root.apps.length == 0 ? (root.group > 0 ? 0px : Data.upright ? 38px : 132px) : root.crowded ? root.room : root.total-units * root.button + (Data.upright ? 0px : 4px);
     preferred-width: Data.upright ? 0px : root.extent;
     preferred-height: Data.upright ? root.extent : 0px;
     // Sürüklenen simge grubunun dışına da çıkar.
@@ -780,7 +778,7 @@ component AppsWidget inherits Rectangle {
             property <length> base-at: Data.upright ? i * root.button : app.slot-x * root.button;
             property <length> span-px: Data.upright ? root.button : app.slot-span * root.button;
             property <length> drag-delta: !root.dragging || i == root.from ? 0px : i > root.from && i <= root.to ? -root.button : i < root.from && i >= root.to ? root.button : 0px;
-            x: Data.upright ? 0px : self.base-at + self.drag-delta;
+            x: Data.upright ? 0px : self.base-at + self.drag-delta + 2px;
             animate x, width { duration: root.dragging ? 200ms : 160ms; easing: Motion.soft; }
             y: Data.upright ? i * root.button + self.drag-delta : 0px;
             width: Data.upright ? root.width : self.span-px;

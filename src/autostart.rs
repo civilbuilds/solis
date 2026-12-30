@@ -145,11 +145,14 @@ fn tasks() -> windows::core::Result<ITaskFolder> {
 }
 
 fn add_task(name: &str, program: &Path) -> windows::core::Result<()> {
-    let (folder, xml, none) = (tasks()?, definition(&user()?, program), VARIANT::default());
+    let elevated = crate::privilege::is_elevated();
+    let (folder, xml, none) = (tasks()?, definition_with(&user()?, program, elevated), VARIANT::default());
     unsafe {
-        // Kullanıcının Görev Zamanlayıcı'da değiştirdiği görev ezilmesin.
+        // Kullanıcının Görev Zamanlayıcı'da değiştirdiği görev ezilmesin;
+        // ancak yönetici yetkisi yükseldiyse görev de güncellensin.
         let written = folder.GetTask(&BSTR::from(name)).and_then(|task| task.Xml()).map(|xml| String::from_utf16_lossy(&xml)).unwrap_or_default();
-        if !written.contains(&escape(&program.display().to_string())) || !written.contains(LOGON) {
+        let needs_level = elevated && !written.contains("HighestAvailable");
+        if needs_level || !written.contains(&escape(&program.display().to_string())) || !written.contains(LOGON) {
             folder.RegisterTask(&BSTR::from(name), &BSTR::from(xml.as_str()), TASK_CREATE_OR_UPDATE.0, &none, &none, TASK_LOGON_INTERACTIVE_TOKEN, &none)?;
         }
     }
@@ -187,13 +190,19 @@ fn escape(text: &str) -> String {
 }
 
 /// Öncelik 4 sıradan bir programınkidir; belirtilmezse Windows görevi yavaşlatır.
+#[cfg(test)]
 fn definition(user: &str, program: &Path) -> String {
+    definition_with(user, program, false)
+}
+
+fn definition_with(user: &str, program: &Path, elevated: bool) -> String {
     let program = escape(&program.display().to_string());
+    let run_level = if elevated { "<RunLevel>HighestAvailable</RunLevel>" } else { "" };
     format!(
         "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\
          <RegistrationInfo><Description>Solis görev çubuğunu oturum açılınca başlatır.</Description></RegistrationInfo>\
          <Triggers><LogonTrigger><UserId>{user}</UserId></LogonTrigger></Triggers>\
-         <Principals><Principal id=\"Author\"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType></Principal></Principals>\
+         <Principals><Principal id=\"Author\"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType>{run_level}</Principal></Principals>\
          <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\
          <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\
          <ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>4</Priority></Settings>\
@@ -232,6 +241,14 @@ mod tests {
     #[test]
     fn odd_folder_names_stay_valid_xml() {
         assert!(definition("S-1-5-21", Path::new("C:\\R&D\\solis.exe")).contains("<Command>C:\\R&amp;D\\solis.exe</Command>"));
+    }
+
+    #[test]
+    fn elevated_task_requests_highest_available() {
+        let plain = definition_with("S-1-5-21", Path::new("C:\\Solis\\solis.exe"), false);
+        let high = definition_with("S-1-5-21", Path::new("C:\\Solis\\solis.exe"), true);
+        assert!(!plain.contains("HighestAvailable"));
+        assert!(high.contains("<RunLevel>HighestAvailable</RunLevel>"));
     }
 
     #[test]

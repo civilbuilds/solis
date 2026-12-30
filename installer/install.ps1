@@ -5,7 +5,8 @@
 #>
 param(
     [switch]$Launch,
-    [switch]$NoDesktopShortcut
+    [switch]$NoDesktopShortcut,
+    [switch]$Elevated
 )
 
 $ErrorActionPreference = "Stop"
@@ -84,6 +85,18 @@ Set-ItemProperty -Path $UninstallKey -Name "NoRepair" -Value 1 -Type DWord
 $LegacyBin = Join-Path $env:USERPROFILE ".solis\bin\solis.exe"
 if ((Test-Path $LegacyBin) -and ($LegacyBin -ne $TargetExe)) {
     Copy-Item -Path $TargetExe -Destination $LegacyBin -Force -ErrorAction SilentlyContinue
+}
+
+# Optionally register an elevated logon task so Solis can minimize/restore Administrator apps
+if ($Elevated) {
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $isAdmin) {
+        Write-Warning "Skipping elevated logon task: run PowerShell as Administrator to use -Elevated."
+    } else {
+        $TaskName = "Solis $env:USERNAME".Trim()
+        schtasks.exe /Create /F /TN "$TaskName" /TR "`"$TargetExe`" --logon" /SC ONLOGON /RL HIGHEST | Out-Null
+        Write-Host "Elevated logon task registered: $TaskName"
+    }
 }
 
 Write-Host "Solis $AppVersion installed successfully to $InstallDir"

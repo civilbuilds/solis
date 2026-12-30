@@ -107,6 +107,34 @@ pub fn take_keyboard(hwnd: HWND) -> HWND {
     }
 }
 
+/// Başka uygulamanın penceresini simge durumuna küçültür.
+pub fn minimize(hwnd: HWND) {
+    unsafe {
+        if !IsWindow(Some(hwnd)).as_bool() {
+            return;
+        }
+        if !IsHungAppWindow(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+        } else {
+            let _ = ShowWindowAsync(hwnd, SW_MINIMIZE);
+        }
+        if !IsIconic(hwnd).as_bool() {
+            let _ = SendMessageTimeoutW(
+                hwnd,
+                WM_SYSCOMMAND,
+                WPARAM(SC_MINIMIZE as usize),
+                LPARAM(0),
+                SMTO_ABORTIFHUNG,
+                150,
+                None,
+            );
+            if !IsIconic(hwnd).as_bool() {
+                let _ = PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(SC_MINIMIZE as usize), LPARAM(0));
+            }
+        }
+    }
+}
+
 /// Başka uygulamanın penceresini öne getirir. Simge durumundaysa güvenilir
 /// biçimde geri yükler (önceden ekranı kaplamışsa yine ekranı kaplayarak).
 pub fn focus(hwnd: HWND) {
