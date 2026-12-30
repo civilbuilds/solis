@@ -97,6 +97,7 @@ mod tests {
 
     /// Bu bilgisayarın dizinine gerçekten sorar.
     #[test]
+    #[ignore = "requires a live, populated Windows Search index"]
     fn index_answers() {
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.unwrap();
         for word in ["solis", "oyun", "epic", "resim"] {
